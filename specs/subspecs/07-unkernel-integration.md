@@ -234,19 +234,25 @@ Chitin's control endpoint injects these as synthetic Wayland events (same mechan
 
 **Goal**: Browser console can control the compositor.
 
-1. **chitin-vsock-ctl crate**:
+1. **chitin-vsock-ctl crate** ✅ DONE (commit `10e8ffe`):
    - New crate in workspace: `crates/chitin-vsock-ctl`
-   - Listens on vsock CID 2 (host), port 5000
-   - JSON-RPC handler for control API
-   - Integrates with compositor state (window list, logs, screenshot)
+   - JSON-RPC 2.0 protocol (newline-delimited) over Unix socket (dev) / vsock (prod)
+   - ControlHandler trait + dispatch for all control methods
+   - Methods: list_windows, focus_window, close_window, get_logs, screenshot, set_output_config, restart_shell, inject_input
+   - 8 unit tests passing
 
-2. **Web console UI**:
+2. **Compositor integration** ⏳ NEXT:
+   - Implement `ControlHandler` for `ChitinState` in chitin-core
+   - Wire control server into compositor main loop
+   - Bridge vsock CID 3 (unkernel guest) to Unix socket
+
+3. **Web console UI** ⏳ PENDING:
    - Window list sidebar (from `list_windows`)
    - Screenshot button (from `screenshot()`)
    - Log viewer (from `get_logs()`)
    - Focus/close window buttons
 
-3. **Acceptance criteria**:
+4. **Acceptance criteria**:
    - [ ] Web console shows list of open windows
    - [ ] Clicking a window focuses it in the compositor
    - [ ] Screenshot button displays current desktop
