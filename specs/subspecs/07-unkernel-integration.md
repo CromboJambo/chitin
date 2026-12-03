@@ -241,10 +241,11 @@ Chitin's control endpoint injects these as synthetic Wayland events (same mechan
    - Methods: list_windows, focus_window, close_window, get_logs, screenshot, set_output_config, restart_shell, inject_input
    - 8 unit tests passing
 
-2. **Compositor integration** ⏳ NEXT:
-   - Implement `ControlHandler` for `ChitinState` in chitin-core
-   - Wire control server into compositor main loop
-   - Bridge vsock CID 3 (unkernel guest) to Unix socket
+2. **Compositor integration** ✅ DONE (commit `693bb6f`):
+   - Control functions for all RPC methods operating on live `ChitinState`
+   - `ControlEndpoint` Unix socket listener wired into compositor event loop
+   - Non-blocking poll check each iteration; disabled via `CHITIN_DISABLE_CONTROL`
+   - AF_VSOCK transport bridge (CID 3) deferred to Phase 7c
 
 3. **Web console UI** ⏳ PENDING:
    - Window list sidebar (from `list_windows`)
