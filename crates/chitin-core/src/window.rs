@@ -13,7 +13,7 @@ use wayland_server::Resource;
 
 /// Opaque window identifier — this IS the slab index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct WindowId(usize);
+pub struct WindowId(pub usize);
 
 impl WindowId {
     /// Get the raw usize value (for debugging/logging).
@@ -254,5 +254,10 @@ impl WindowManager {
     /// Get the output size.
     pub fn output_size(&self) -> Size {
         self.output_size
+    }
+
+    /// Update the output size (for resolution changes).
+    pub fn set_output_size(&mut self, size: Size) {
+        self.output_size = size;
     }
 }

@@ -876,8 +876,21 @@ pub fn run(virtual_resolution: Option<(u32, u32)>) -> io::Result<()> {
         }
     }
 
+    // Create control endpoint (Unix socket for JSON-RPC).
+    let control = if std::env::var("CHITIN_DISABLE_CONTROL").is_err() {
+        match crate::control_endpoint::ControlEndpoint::bind_default() {
+            Ok(ep) => Some(ep),
+            Err(e) => {
+                tracing::warn!("control endpoint disabled: {}", e);
+                None
+            }
+        }
+    } else {
+        None
+    };
+
     tracing::info!("entering event loop");
-    run_event_loop(&mut setup.display, &setup.listener, &mut state)
+    run_event_loop(&mut setup.display, &setup.listener, &mut state, control)
 }
 
 /// Run the poll-based event loop on an already-set-up compositor.
@@ -885,6 +898,7 @@ fn run_event_loop(
     display: &mut Display<ChitinState>,
     listener: &ListeningSocket,
     state: &mut ChitinState,
+    control: Option<crate::control_endpoint::ControlEndpoint>,
 ) -> io::Result<()> {
     // Get the display handle once — it's valid for the lifetime of the display.
     let mut dh = display.handle();
@@ -893,15 +907,24 @@ fn run_event_loop(
     let mut last_heartbeat = Instant::now();
 
     loop {
-        // Build poll set: [listener_fd, display_fd].
-        let listener_borrowed = unsafe { BorrowedFd::borrow_raw(listener.as_raw_fd()) };
+        // Extract raw fds before building poll set to avoid lifetime issues.
+        let listener_fd = listener.as_raw_fd();
         let display_fd = display.backend().poll_fd();
+        let ctrl_fd = control.as_ref().map(|c| c.as_raw_fd());
+
+        // Build poll set with owned BorrowedFd values.
+        let listener_borrowed = unsafe { BorrowedFd::borrow_raw(listener_fd) };
+        let display_borrowed = unsafe { BorrowedFd::borrow_raw(display_fd.as_raw_fd()) };
+        let ctrl_borrowed = ctrl_fd.map(|fd| unsafe { BorrowedFd::borrow_raw(fd) });
 
         let mut fds = [
             rustix::event::PollFd::new(&listener_borrowed, rustix::event::PollFlags::IN),
-            rustix::event::PollFd::new(&display_fd, rustix::event::PollFlags::IN),
+            rustix::event::PollFd::new(&display_borrowed, rustix::event::PollFlags::IN),
+            match &ctrl_borrowed {
+                Some(cb) => rustix::event::PollFd::new(cb, rustix::event::PollFlags::IN),
+                None => rustix::event::PollFd::new(&listener_borrowed, rustix::event::PollFlags::IN), // dummy, will never be checked
+            },
         ];
-
         // Poll with a 100ms timeout (allows periodic housekeeping later).
         let timeout = rustix::event::Timespec { tv_sec: 0, tv_nsec: 100_000_000 };
         let ready = match rustix::event::poll(&mut fds, Some(&timeout)) {
@@ -959,6 +982,22 @@ fn run_event_loop(
             // Flush outgoing events to clients.
             if let Err(e) = display.flush_clients() {
                 tracing::warn!("flush error: {}", e);
+            }
+        }
+
+        // Check control endpoint for JSON-RPC requests (non-blocking).
+        if let Some(ref ctrl) = control {
+            let ctrl_borrowed = unsafe { BorrowedFd::borrow_raw(ctrl.as_raw_fd()) };
+            let mut ctrl_poll = [rustix::event::PollFd::new(
+                &ctrl_borrowed,
+                rustix::event::PollFlags::IN,
+            )];
+            let zero_timeout = rustix::event::Timespec { tv_sec: 0, tv_nsec: 0 };
+            match rustix::event::poll(&mut ctrl_poll, Some(&zero_timeout)) {
+                Ok(n) if n > 0 && ctrl_poll[0].revents().contains(rustix::event::PollFlags::IN) => {
+                    ctrl.handle_one_request(state);
+                }
+                _ => {}
             }
         }
 

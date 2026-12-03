@@ -20,8 +20,11 @@ mio = "1"
 slab = "0.4"
 tokio = { version = "1", features = ["rt"] }
 png = "0.17"
+base64 = "0.22"
+serde_json = "1"
 drm-ffi = "0.9.1"
-nix = { version = "0.32.0", features = ["fs", "mman"] }
+nix = { version = "0.32.0", features = ["fs", "mman", "net"] }
+chitin-vsock-ctl = { path = "../chitin-vsock-ctl" }
 
 [lints]
 workspace = true
