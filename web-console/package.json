@@ -1,0 +1,13 @@
+{
+  "name": "chitin-web-console",
+  "version": "0.1.0",
+  "description": "Browser-native Linux control surface for chitin compositor",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js --port 8090",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "unkernel": "0.3.0-261202-b033dc7"
+  }
+}
