@@ -6,7 +6,7 @@ use std::time::Duration;
 #[test]
 fn test_socket_accepts_connection() {
     // Set up the compositor (binds socket, creates display, registers globals).
-    let setup = chitin_core::setup().expect("compositor setup failed");
+    let setup = chitin_core::setup(None).expect("compositor setup failed");
     eprintln!("compositor listening on {}", setup.socket_name);
 
     // Build the full socket path.
