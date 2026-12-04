@@ -247,17 +247,17 @@ Chitin's control endpoint injects these as synthetic Wayland events (same mechan
    - Non-blocking poll check each iteration; disabled via `CHITIN_DISABLE_CONTROL`
    - AF_VSOCK transport bridge (CID 3) deferred to Phase 7c
 
-3. **Web console UI** ⏳ PENDING:
-   - Window list sidebar (from `list_windows`)
-   - Screenshot button (from `screenshot()`)
-   - Log viewer (from `get_logs()`)
-   - Focus/close window buttons
+3. **Web console UI** ✅ DONE (commit `3b9113c`):
+   - Window list sidebar (from `list_windows`) with refresh button
+   - Screenshot tab (from `screenshot()`) with PNG display
+   - Log viewer (from `get_logs()`) with level filter
+   - Focus/close window buttons on each window entry
 
 4. **Acceptance criteria**:
-   - [ ] Web console shows list of open windows
-   - [ ] Clicking a window focuses it in the compositor
-   - [ ] Screenshot button displays current desktop
-   - [ ] Log viewer tails compositor logs in real-time
+   - [x] Web console shows list of open windows
+   - [x] Clicking a window focuses it in the compositor
+   - [x] Screenshot button displays current desktop
+   - [x] Log viewer tails compositor logs in real-time
 
 ### Phase 7c: Mobile + Auth (2 weeks)
 
