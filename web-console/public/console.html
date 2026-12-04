@@ -26,9 +26,91 @@
         header .status { font-size: 12px; color: #8b949e; }
         header .status.ready { color: #7ee787; }
         header .status.error { color: #f85149; }
-        #terminal-container {
+        
+        #main {
             flex: 1;
-            padding: 12px;
+            display: flex;
+            overflow: hidden;
+        }
+        
+        /* Sidebar */
+        #sidebar {
+            width: 280px;
+            background: #161b22;
+            border-right: 1px solid #30363d;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #sidebar h2 {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #8b949e;
+            padding: 10px 12px 6px;
+        }
+        #window-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 8px;
+        }
+        .window-item {
+            padding: 6px 8px;
+            margin-bottom: 2px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .window-item:hover { background: #21262d; }
+        .window-item.focused { background: #1f3a5f; border-left: 2px solid #58a6ff; }
+        .window-item .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .window-item .close-btn {
+            color: #8b949e;
+            font-size: 14px;
+            margin-left: 6px;
+            padding: 0 2px;
+            border-radius: 3px;
+        }
+        .window-item .close-btn:hover { color: #f85149; background: #3d1a1e; }
+        
+        /* Main content */
+        #content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        /* Tabs */
+        #tabs {
+            display: flex;
+            background: #161b22;
+            border-bottom: 1px solid #30363d;
+        }
+        .tab {
+            padding: 8px 16px;
+            font-size: 12px;
+            cursor: pointer;
+            color: #8b949e;
+            border-bottom: 2px solid transparent;
+        }
+        .tab:hover { color: #c9d1d9; }
+        .tab.active { color: #58a6ff; border-bottom-color: #58a6ff; }
+        
+        /* Tab panels */
+        .tab-panel {
+            flex: 1;
+            display: none;
+            overflow: hidden;
+            padding: 8px;
+        }
+        .tab-panel.active { display: block; }
+        
+        #terminal-container {
+            height: 100%;
             overflow: hidden;
         }
         #terminal {
@@ -46,6 +128,64 @@
         #terminal .kernel { color: #6e7681; font-style: italic; }
         #terminal .prompt { color: #7ee787; }
         #terminal .error { color: #f85149; }
+        
+        /* Screenshot panel */
+        #screenshot-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+        }
+        #screenshot-img {
+            max-width: 100%;
+            max-height: calc(100% - 50px);
+            border: 1px solid #30363d;
+            border-radius: 6px;
+        }
+        #screenshot-placeholder {
+            color: #8b949e;
+            text-align: center;
+        }
+        
+        /* Log panel */
+        #log-panel {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        #log-toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        #log-toolbar select, #log-toolbar button {
+            background: #21262d;
+            color: #c9d1d9;
+            border: 1px solid #30363d;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 11px;
+            font-family: inherit;
+        }
+        #log-toolbar button:hover { background: #30363d; }
+        #log-viewer {
+            flex: 1;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 8px;
+            overflow-y: auto;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        .log-entry { white-space: pre-wrap; word-break: break-all; padding: 1px 0; }
+        .log-entry.error { color: #f85149; }
+        .log-entry.warn { color: #d29922; }
+        .log-entry.info { color: #8b949e; }
+        .log-entry.debug { color: #6e7681; }
+        
         #boot-status {
             text-align: center;
             padding: 20px;
@@ -67,11 +207,68 @@
 <body>
     <header>
         <h1>chitin · web console</h1>
-        <span class="status" id="status">Booting kernel...</span>
+        <div style="display:flex; gap:12px; align-items:center;">
+            <span class="status" id="control-status">Control: checking...</span>
+            <span class="status" id="status">Booting kernel...</span>
+        </div>
     </header>
-    <div id="terminal-container">
-        <div id="boot-status"><span class="spinner"></span> Loading unkernel (Alpine Linux aarch64)...</div>
-        <div id="terminal" style="display:none;"></div>
+    
+    <div id="main">
+        <!-- Sidebar: window list -->
+        <div id="sidebar">
+            <h2>Windows</h2>
+            <div id="window-list">
+                <div style="color:#8b949e; font-size:11px; padding:8px;">Loading...</div>
+            </div>
+        </div>
+        
+        <!-- Main content with tabs -->
+        <div id="content">
+            <div id="tabs">
+                <div class="tab active" data-tab="terminal">Terminal</div>
+                <div class="tab" data-tab="screenshot">Screenshot</div>
+                <div class="tab" data-tab="logs">Logs</div>
+            </div>
+            
+            <!-- Terminal tab -->
+            <div class="tab-panel active" id="panel-terminal">
+                <div id="terminal-container">
+                    <div id="boot-status"><span class="spinner"></span> Loading unkernel (Alpine Linux aarch64)...</div>
+                    <div id="terminal" style="display:none;"></div>
+                </div>
+            </div>
+            
+            <!-- Screenshot tab -->
+            <div class="tab-panel" id="panel-screenshot">
+                <div id="screenshot-panel">
+                    <div id="screenshot-placeholder">
+                        <p>No screenshot captured yet.</p>
+                        <button onclick="captureScreenshot()" style="margin-top:12px; background:#238636; color:white; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-family:inherit;">Capture Screenshot</button>
+                    </div>
+                    <img id="screenshot-img" style="display:none;" alt="Desktop screenshot">
+                </div>
+            </div>
+            
+            <!-- Logs tab -->
+            <div class="tab-panel" id="panel-logs">
+                <div id="log-panel">
+                    <div id="log-toolbar">
+                        <select id="log-level">
+                            <option value="">All levels</option>
+                            <option value="error">Error</option>
+                            <option value="warn">Warn</option>
+                            <option value="info">Info</option>
+                            <option value="debug">Debug</option>
+                        </select>
+                        <button onclick="fetchLogs()">Refresh</button>
+                        <label style="font-size:11px; color:#8b949e;">
+                            <input type="checkbox" id="auto-refresh" checked> Auto-refresh (5s)
+                        </label>
+                    </div>
+                    <div id="log-viewer"></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script type="module">
@@ -80,6 +277,14 @@
         const terminal = document.getElementById("terminal");
         const bootStatus = document.getElementById("boot-status");
         const statusEl = document.getElementById("status");
+        const controlStatusEl = document.getElementById("control-status");
+        const windowList = document.getElementById("window-list");
+        const logViewer = document.getElementById("log-viewer");
+        const screenshotImg = document.getElementById("screenshot-img");
+        const screenshotPlaceholder = document.getElementById("screenshot-placeholder");
+
+        let focusedWindowId = null;
+        let logRefreshTimer = null;
 
         function appendLine(text, className = "") {
             const line = document.createElement("div");
@@ -94,11 +299,119 @@
             statusEl.className = "status" + (state ? " " + state : "");
         }
 
+        function setControlStatus(text, state = "") {
+            controlStatusEl.textContent = text;
+            controlStatusEl.className = "status" + (state ? " " + state : "");
+        }
+
+        // JSON-RPC client
+        async function rpc(method, params = {}) {
+            const response = await fetch("/api/rpc", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
+            });
+            const data = await response.json();
+            if (data.error) throw new Error(data.error.message);
+            return data.result;
+        }
+
+        // Tab switching
+        document.querySelectorAll(".tab").forEach(tab => {
+            tab.addEventListener("click", () => {
+                document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+                document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+                tab.classList.add("active");
+                document.getElementById("panel-" + tab.dataset.tab).classList.add("active");
+            });
+        });
+
+        // Window management
+        async function refreshWindows() {
+            try {
+                const windows = await rpc("list_windows");
+                windowList.innerHTML = "";
+                if (windows.length === 0) {
+                    windowList.innerHTML = '<div style="color:#8b949e; font-size:11px; padding:8px;">No windows</div>';
+                    return;
+                }
+                for (const w of windows) {
+                    const item = document.createElement("div");
+                    item.className = "window-item" + (w.focused ? " focused" : "");
+                    item.innerHTML = `
+                        <span class="title">${escapeHtml(w.title || "Untitled")}</span>
+                        <span class="close-btn" title="Close window">×</span>
+                    `;
+                    item.addEventListener("click", (e) => {
+                        if (e.target.classList.contains("close-btn")) {
+                            rpc("close_window", [w.id]);
+                        } else {
+                            rpc("focus_window", [w.id]);
+                        }
+                        refreshWindows();
+                    });
+                    windowList.appendChild(item);
+                }
+                setControlStatus("Control: connected", "ready");
+            } catch (err) {
+                if (!windowList.children.length || windowList.children[0].textContent !== "No windows") {
+                    windowList.innerHTML = `<div style="color:#f85149; font-size:11px; padding:8px;">${escapeHtml(err.message)}</div>`;
+                }
+                setControlStatus("Control: disconnected", "error");
+            }
+        }
+
+        // Screenshot
+        async function captureScreenshot() {
+            try {
+                const result = await rpc("screenshot");
+                screenshotImg.src = `data:image/png;base64,${result.data_base64}`;
+                screenshotImg.style.display = "block";
+                screenshotPlaceholder.style.display = "none";
+            } catch (err) {
+                alert(`Screenshot failed: ${err.message}`);
+            }
+        }
+
+        // Logs
+        async function fetchLogs() {
+            try {
+                const level = document.getElementById("log-level").value;
+                const logs = await rpc("get_logs", [200]);
+                logViewer.innerHTML = "";
+                for (const entry of logs.reverse()) {
+                    const div = document.createElement("div");
+                    div.className = `log-entry ${entry.level}`;
+                    div.textContent = `[${entry.timestamp}] [${entry.level.toUpperCase()}] ${entry.message}`;
+                    logViewer.appendChild(div);
+                }
+                logViewer.scrollTop = logViewer.scrollHeight;
+            } catch (err) {
+                // Silently fail — logs are non-critical
+            }
+        }
+
+        function startLogAutoRefresh() {
+            if (logRefreshTimer) clearInterval(logRefreshTimer);
+            logRefreshTimer = setInterval(() => {
+                if (document.getElementById("auto-refresh").checked && 
+                    document.getElementById("panel-logs").classList.contains("active")) {
+                    fetchLogs();
+                }
+            }, 5000);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Boot the kernel
         async function boot() {
             try {
                 setStatus("Checking browser support...");
                 
-                // Check for SharedArrayBuffer support
                 if (typeof SharedArrayBuffer !== "function") {
                     throw new Error(
                         "SharedArrayBuffer not available. Page must be served with " +
@@ -123,7 +436,7 @@
 
                 bootStatus.style.display = "none";
                 terminal.style.display = "block";
-                setStatus("Alpine Linux running — type commands below", "ready");
+                setStatus("Alpine Linux running", "ready");
 
                 appendLine("┌─────────────────────────────────────────────┐", "prompt");
                 appendLine("│  chitin web console — Alpine Linux aarch64   │", "prompt");
@@ -131,13 +444,11 @@
                 appendLine("└─────────────────────────────────────────────┘", "prompt");
                 appendLine("");
 
-                // Route output through ConsoleRouter to separate kernel log from user output
                 const router = new ConsoleRouter({
                     onKernelLine: (line, { important }) => {
                         if (important) appendLine(`[kernel] ${line}`, "kernel");
                     },
                     onUserOutput: (text) => {
-                        // Split by newlines and append each line
                         const lines = text.split("\n");
                         for (const line of lines) {
                             if (line.length > 0) appendLine(line);
@@ -147,8 +458,10 @@
 
                 vm.onOutput((bytes) => router.write(bytes));
 
-                // Handle keyboard input
                 window.addEventListener("keydown", (e) => {
+                    // Only capture keyboard when terminal tab is active
+                    if (!document.getElementById("panel-terminal").classList.contains("active")) return;
+                    
                     e.preventDefault();
                     
                     if (e.key === "Enter") {
@@ -156,9 +469,9 @@
                     } else if (e.key === "Backspace") {
                         vm.write("\x7f");
                     } else if (e.ctrlKey && e.key === "c") {
-                        vm.write("\x03");  // Ctrl-C
+                        vm.write("\x03");
                     } else if (e.ctrlKey && e.key === "d") {
-                        vm.write("\x04");  // Ctrl-D
+                        vm.write("\x04");
                     } else if (e.key === "Tab") {
                         vm.write("\t");
                     } else if (!e.ctrlKey && !e.altKey && e.key.length === 1) {
@@ -166,7 +479,6 @@
                     }
                 });
 
-                // Focus the window so keyboard events are captured
                 window.focus();
 
             } catch (err) {
@@ -176,6 +488,12 @@
                 appendLine(`Error: ${err.message}`, "error");
                 if (err.cause) appendLine(`Cause: ${err.cause}`, "error");
                 console.error(err);
+            } finally {
+                // Start control UI regardless of kernel boot status
+                refreshWindows();
+                setInterval(refreshWindows, 5000);
+                fetchLogs();
+                startLogAutoRefresh();
             }
         }
 

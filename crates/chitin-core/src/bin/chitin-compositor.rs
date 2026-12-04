@@ -36,6 +36,7 @@ impl Options {
                         eprintln!("error: --virtual-resolution requires a value");
                         process::exit(1);
                     }
+                    i += 1; // skip the value
                 }
                 "--help" | "-h" => {
                     print_usage();

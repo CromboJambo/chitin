@@ -1,5 +1,6 @@
 import http from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
+import net from "node:net";
 import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchDistro } from "unkernel";
@@ -123,6 +124,61 @@ const server = http.createServer(async (req, res) => {
             });
             res.end(readFileSync(alpineDistroPath));
         }
+        return;
+    }
+
+    // JSON-RPC proxy to chitin compositor control endpoint
+    if (pathname === "/api/rpc" && req.method === "POST") {
+        let body = "";
+        req.on("data", (chunk) => { body += chunk; });
+        req.on("end", () => {
+            const CONTROL_SOCKET = process.env.CHITIN_CONTROL_SOCKET || "/run/chitin/control.sock";
+            
+            const client = net.createConnection(CONTROL_SOCKET);
+            let response = "";
+            
+            client.setTimeout(5000, () => {
+                client.end();
+                if (!responseSent) {
+                    res.writeHead(504, { ...ISOLATION_HEADERS, "Content-Type": "application/json" });
+                    res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Timeout waiting for compositor response" } }));
+                }
+            });
+            
+            let responseSent = false;
+            
+            client.on("connect", () => {
+                client.write(body + "\n");
+            });
+            
+            client.on("data", (chunk) => {
+                response += chunk.toString();
+                // Try to parse complete JSON line
+                const lines = response.split("\n").filter(l => l.trim());
+                for (const line of lines) {
+                    try {
+                        const parsed = JSON.parse(line);
+                        if (!responseSent) {
+                            responseSent = true;
+                            res.writeHead(200, { ...ISOLATION_HEADERS, "Content-Type": "application/json" });
+                            res.end(JSON.stringify(parsed));
+                        }
+                        client.end();
+                        return;
+                    } catch (e) {
+                        // Incomplete JSON, wait for more data
+                    }
+                }
+            });
+            
+            client.on("error", (err) => {
+                if (!responseSent) {
+                    responseSent = true;
+                    res.writeHead(502, { ...ISOLATION_HEADERS, "Content-Type": "application/json" });
+                    res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: `Control socket error: ${err.message}` } }));
+                }
+            });
+        });
         return;
     }
 

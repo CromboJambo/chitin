@@ -4,7 +4,7 @@
 //! requests over a Unix domain socket and dispatches them to the control
 //! handler functions in [`crate::control`].
 
-use std::os::unix::io::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::io::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 
 use chitin_vsock_ctl::{Request, Response, RpcError};
@@ -43,45 +43,24 @@ impl ControlEndpoint {
             }
         }
 
-        // Create Unix stream socket using libc.
-        let fd = unsafe {
-            libc::socket(libc::AF_UNIX, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0)
-        };
-        if fd < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-
-        // Bind to the path.
-        let addr = UnixSocketAddr::from_path(&path)?;
-        let bind_result = unsafe {
-            libc::bind(
-                fd,
-                &addr as *const _ as *const libc::sockaddr,
-                addr.len() as libc::socklen_t,
-            )
-        };
-        if bind_result < 0 {
-            unsafe { libc::close(fd) };
-            return Err(std::io::Error::last_os_error());
-        }
-
-        // Listen for connections.
-        if unsafe { libc::listen(fd, 5) } < 0 {
-            unsafe { libc::close(fd) };
-            return Err(std::io::Error::last_os_error());
-        }
+        
+        // Use standard library UnixListener
+        let listener = std::os::unix::net::UnixListener::bind(&path)?;
+        
 
         info!("control endpoint listening on {}", socket_path);
 
         Ok(Self {
-            listener: unsafe { OwnedFd::from_raw_fd(fd) },
+            listener: unsafe { OwnedFd::from_raw_fd(std::os::unix::io::IntoRawFd::into_raw_fd(listener)) },
             socket_path: path,
         })
     }
 
-    /// Create at the default path.
+    /// Create at the default path, or `$CHITIN_CONTROL_SOCKET` if set.
     pub fn bind_default() -> std::io::Result<Self> {
-        Self::bind(DEFAULT_CONTROL_SOCKET)
+        let path = std::env::var("CHITIN_CONTROL_SOCKET")
+            .unwrap_or_else(|_| DEFAULT_CONTROL_SOCKET.to_string());
+        Self::bind(&path)
     }
 
     /// Get the raw fd for poll integration.

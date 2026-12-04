@@ -928,7 +928,9 @@ fn run_event_loop(
         // Poll with a 100ms timeout (allows periodic housekeeping later).
         let timeout = rustix::event::Timespec { tv_sec: 0, tv_nsec: 100_000_000 };
         let ready = match rustix::event::poll(&mut fds, Some(&timeout)) {
-            Ok(n) => n,
+            Ok(n) => {
+                n
+            }
             Err(rustix::io::Errno::INTR) => continue,
             Err(e) => {
                 tracing::error!("poll error: {}", e);
