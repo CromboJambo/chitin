@@ -202,14 +202,106 @@
             vertical-align: middle;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Login overlay */
+        #login-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(13, 17, 23, 0.95);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        #login-overlay.hidden { display: none; }
+        .login-box {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 24px;
+            width: 320px;
+            max-width: 90vw;
+        }
+        .login-box h2 {
+            font-size: 16px;
+            color: #58a6ff;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        .login-box input {
+            width: 100%;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 4px;
+            color: #c9d1d9;
+            font-family: inherit;
+            font-size: 13px;
+        }
+        .login-box input:focus { outline: none; border-color: #58a6ff; }
+        .login-box button {
+            width: 100%;
+            padding: 8px 16px;
+            background: #238636;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+        }
+        .login-box button:hover { background: #2ea043; }
+        .login-error {
+            color: #f85149;
+            font-size: 12px;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        /* Mobile responsiveness */
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            #main { flex-direction: column; }
+            #sidebar {
+                width: 100%;
+                max-height: 200px;
+                border-right: none;
+                border-bottom: 1px solid #30363d;
+            }
+            header h1 { font-size: 12px; }
+            header .status { font-size: 10px; }
+            .tab { padding: 6px 10px; font-size: 11px; }
+            #terminal { font-size: 11px; }
+            #log-viewer { font-size: 10px; }
+        }
+
+        /* Touch-friendly controls */
+        @media (hover: none) and (pointer: coarse) {
+            .window-item { padding: 10px 8px; }
+            .tab { padding: 10px 12px; }
+            button { min-height: 44px; min-width: 44px; }
+        }
     </style>
 </head>
 <body>
+    <!-- Login overlay -->
+    <div id="login-overlay" class="hidden">
+        <div class="login-box">
+            <h2>chitin · login</h2>
+            <div id="login-error" class="login-error"></div>
+            <input type="text" id="login-username" placeholder="Username" autocomplete="username">
+            <input type="password" id="login-password" placeholder="Password" autocomplete="current-password">
+            <button id="login-btn">Sign in</button>
+        </div>
+    </div>
+
     <header>
         <h1>chitin · web console</h1>
         <div style="display:flex; gap:12px; align-items:center;">
             <span class="status" id="control-status">Control: checking...</span>
             <span class="status" id="status">Booting kernel...</span>
+            <button id="logout-btn" style="background:none; border:1px solid #30363d; color:#8b949e; padding:2px 8px; border-radius:4px; cursor:pointer; font-size:11px; font-family:inherit;" title="Log out">Logout</button>
         </div>
     </header>
     
@@ -304,17 +396,79 @@
             controlStatusEl.className = "status" + (state ? " " + state : "");
         }
 
-        // JSON-RPC client
-        async function rpc(method, params = {}) {
-            const response = await fetch("/api/rpc", {
+        // Auth token management
+        let authToken = localStorage.getItem("chitin_token");
+
+        function showLogin() {
+            document.getElementById("login-overlay").classList.remove("hidden");
+        }
+
+        function hideLogin() {
+            document.getElementById("login-overlay").classList.add("hidden");
+        }
+
+        async function login(username, password) {
+            const response = await fetch("/api/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || "Login failed");
+            authToken = data.token;
+            localStorage.setItem("chitin_token", authToken);
+            hideLogin();
+        }
+
+        function logout() {
+            authToken = null;
+            localStorage.removeItem("chitin_token");
+            showLogin();
+        }
+
+        // JSON-RPC client (requires auth)
+        async function rpc(method, params = {}) {
+            const headers = { "Content-Type": "application/json" };
+            if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+            
+            const response = await fetch("/api/rpc", {
+                method: "POST",
+                headers,
                 body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
             });
+            
+            if (response.status === 401) {
+                logout();
+                throw new Error("Session expired — please log in again");
+            }
+            
             const data = await response.json();
             if (data.error) throw new Error(data.error.message);
             return data.result;
         }
+
+        // Login form handler
+        document.getElementById("login-btn").addEventListener("click", async () => {
+            const username = document.getElementById("login-username").value;
+            const password = document.getElementById("login-password").value;
+            const errorEl = document.getElementById("login-error");
+            try {
+                await login(username, password);
+                // Refresh data after successful login
+                refreshWindows();
+                fetchLogs();
+            } catch (err) {
+                errorEl.textContent = err.message;
+            }
+        });
+
+        // Allow Enter key to submit login
+        document.getElementById("login-password").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") document.getElementById("login-btn").click();
+        });
+
+        // Logout button handler
+        document.getElementById("logout-btn").addEventListener("click", logout);
 
         // Tab switching
         document.querySelectorAll(".tab").forEach(tab => {
@@ -497,7 +651,21 @@
             }
         }
 
-        boot();
+        // Check for existing token before booting
+        if (!authToken) {
+            showLogin();
+        } else {
+            // Verify token is still valid by making a test RPC call
+            rpc("list_windows").then(() => {
+                boot();
+            }).catch((err) => {
+                if (err.message.includes("log in")) {
+                    showLogin();
+                } else {
+                    boot(); // Token might be valid but compositor not ready yet
+                }
+            });
+        }
     </script>
 </body>
 </html>

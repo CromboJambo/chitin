@@ -8,6 +8,7 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "jsonwebtoken": "^9.0.3",
     "unkernel": "0.3.0-261202-b033dc7"
   }
 }

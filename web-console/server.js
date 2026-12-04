@@ -4,9 +4,29 @@ import net from "node:net";
 import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchDistro } from "unkernel";
+import jwt from "jsonwebtoken";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const PORT = parseInt(process.argv[process.argv.indexOf("--port") + 1] || "8090");
+
+// JWT configuration
+const JWT_SECRET = process.env.CHITIN_JWT_SECRET || "chitin-dev-secret-change-in-production";
+const JWT_EXPIRY = process.env.CHITIN_JWT_EXPIRY || "1h";
+
+// Simple user database (username -> password)
+// In production, this should come from a proper auth system
+const USERS = {};
+if (process.env.CHITIN_USERS) {
+    // Format: "user1:pass1,user2:pass2"
+    for (const pair of process.env.CHITIN_USERS.split(",")) {
+        const [user, pass] = pair.split(":");
+        if (user && pass) USERS[user.trim()] = pass.trim();
+    }
+}
+// Default dev user if none configured
+if (Object.keys(USERS).length === 0) {
+    USERS["admin"] = "admin";
+}
 
 const MIME_TYPES = {
     ".html": "text/html",
@@ -71,6 +91,27 @@ async function initDistro() {
     }
 }
 
+function validateToken(req) {
+    const authHeader = req.headers.authorization || "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+    if (!token) return null;
+    try {
+        return jwt.verify(token, JWT_SECRET);
+    } catch (err) {
+        return null;
+    }
+}
+
+function requireAuth(req, res) {
+    const user = validateToken(req);
+    if (!user) {
+        res.writeHead(401, { ...ISOLATION_HEADERS, "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Unauthorized", message: "Missing or invalid token" }));
+        return false;
+    }
+    return user;
+}
+
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${PORT}`);
     const pathname = decodeURIComponent(url.pathname);
@@ -127,8 +168,38 @@ const server = http.createServer(async (req, res) => {
         return;
     }
 
-    // JSON-RPC proxy to chitin compositor control endpoint
+    // Login endpoint — validates credentials and returns a JWT
+    if (pathname === "/api/login" && req.method === "POST") {
+        let body = "";
+        req.on("data", (chunk) => { body += chunk; });
+        req.on("end", () => {
+            try {
+                const { username, password } = JSON.parse(body);
+                if (!username || !password) {
+                    res.writeHead(400, { ...ISOLATION_HEADERS, "Content-Type": "application/json" });
+                    res.end(JSON.stringify({ error: "Bad request", message: "username and password required" }));
+                    return;
+                }
+                if (USERS[username] !== password) {
+                    res.writeHead(401, { ...ISOLATION_HEADERS, "Content-Type": "application/json" });
+                    res.end(JSON.stringify({ error: "Unauthorized", message: "Invalid credentials" }));
+                    return;
+                }
+                const token = jwt.sign({ sub: username }, JWT_SECRET, { expiresIn: JWT_EXPIRY });
+                res.writeHead(200, { ...ISOLATION_HEADERS, "Content-Type": "application/json" });
+                res.end(JSON.stringify({ token, expires_in: JWT_EXPIRY }));
+            } catch (err) {
+                res.writeHead(400, { ...ISOLATION_HEADERS, "Content-Type": "application/json" });
+                res.end(JSON.stringify({ error: "Bad request", message: err.message }));
+            }
+        });
+        return;
+    }
+
+    // JSON-RPC proxy to chitin compositor control endpoint (requires auth)
     if (pathname === "/api/rpc" && req.method === "POST") {
+        const user = requireAuth(req, res);
+        if (!user) return;
         let body = "";
         req.on("data", (chunk) => { body += chunk; });
         req.on("end", () => {

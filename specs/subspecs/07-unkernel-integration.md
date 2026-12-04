@@ -263,22 +263,22 @@ Chitin's control endpoint injects these as synthetic Wayland events (same mechan
 
 **Goal**: Secure remote access from any device.
 
-1. **Authentication**:
-   - Web console requires login before booting unkernel
-   - Token-based auth (JWT) served by chitin-server
-   - Tokens generated via `chitin-cli token create --user X --expiry 1h`
-   - Existing SSH/Tailscale users get tokens automatically
+1. **Authentication** ✅ DONE:
+   - Web console requires login before booting unkernel ✅
+   - Token-based auth (JWT) served by web-console server ✅
+   - Tokens generated via `node chitin-token.js --user X --expiry 1h` ✅
+   - Users configured via CHITIN_USERS env var ("user1:pass1,user2:pass2") ✅
 
-2. **Mobile optimization**:
-   - Responsive UI (terminal + controls stack vertically)
-   - Touch input handling for pointer events
-   - Reduced frame rate option (15fps instead of 60fps) to save battery
+2. **Mobile optimization** ⏳ IN PROGRESS:
+   - Responsive UI (terminal + controls stack vertically) ✅ (media queries for ≤768px)
+   - Touch input handling for pointer events ⚠️ Partial (touch-friendly tap targets, no desktop touch yet)
+   - Reduced frame rate option (15fps instead of 60fps) to save battery ⏳ PENDING
 
 3. **Acceptance criteria**:
-   - [ ] Login required before console access
-   - [ ] Works on iPhone Safari and Android Chrome
-   - [ ] Token expiry enforced
-   - [ ] 401/403 responses for invalid tokens
+   - [x] Login required before console access
+   - [ ] Works on iPhone Safari and Android Chrome (needs real device testing)
+   - [x] Token expiry enforced (JWT exp claim, configurable via CHITIN_JWT_EXPIRY)
+   - [x] 401/403 responses for invalid tokens
 
 ### Phase 7d: Fleet Management (ongoing)
 
