@@ -8,6 +8,9 @@ import jwt from "jsonwebtoken";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const PORT = parseInt(process.argv[process.argv.indexOf("--port") + 1] || "8090");
+// Loopback by default: exposure goes through `tailscale serve` (tailnet-only),
+// never a direct LAN bind. Override with CHITIN_HOST only when intentional.
+const HOST = process.env.CHITIN_HOST || "127.0.0.1";
 
 // JWT configuration
 const JWT_SECRET = process.env.CHITIN_JWT_SECRET || "chitin-dev-secret-change-in-production";
@@ -260,7 +263,7 @@ const server = http.createServer(async (req, res) => {
 
 await initDistro();
 
-server.listen(PORT, () => {
-    console.log(`\nchitin-web-console listening on http://localhost:${PORT}/console`);
+server.listen(PORT, HOST, () => {
+    console.log(`\nchitin-web-console listening on http://${HOST}:${PORT}/console`);
     console.log(`Alpine distro: ${alpineDistroPath || "(unavailable)"}`);
 });

@@ -18,3 +18,7 @@ tempfile = "3"
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "chitin-ctl"
+path = "src/bin/chitin-ctl.rs"
